@@ -1,3 +1,5 @@
+**English** · [Українська](README.uk.md)
+
 # EL-50448 with nRF52840 control
 
 A battery-powered 125 kHz TPMS activator built from a **TPGM Ver 2.0** EL-50448. The nRF52840 drives the existing output pair and coil through an inverting MOSFET stage. Use the original button, USB or Bluetooth LE. A separate RTL-SDR or T-Embed listens for replies at 433.92 MHz.
@@ -5,6 +7,23 @@ A battery-powered 125 kHz TPMS activator built from a **TPGM Ver 2.0** EL-50448.
 **Bench result · 14 December 2026** · All four programmed Hamaton HTS-A71BM IDs were received with valid Hyundai-VDO CRCs. One standard WAKE produced 100 valid frames from one sensor in 25 groups. Several other attempts produced no valid frames. The operator found roughly 25–35 cm useful for loose sensors. The experiment did not establish a guaranteed range, a listening period or support for the factory wheels.
 
 ![External CH1 pickup of the same WAKE frame sent through the RAW and DATA commands](results/ch1.png)
+
+## Vehicles worth testing
+
+**Vehicle compatibility is unverified for every model below.** The successful bench tests used loose Hamaton HTS-A71BM sensors programmed with the European Kia Sportage QL profile `09A8 v1`. [Hamaton lists this replacement for the 2016–2021 Sportage](https://www.hamaton-tpms.com/pages/tpms_vehicle_information.php?make=Kia&model=Sportage&year=2016+-+2021_). We have yet to confirm a response from the factory sensors on any of these vehicles.
+
+The March 2025 VDO catalogue lists the same Continental TG1C sensor marking, `A2C98607301`, for these [Kia models (p. 4)](https://aftermarket.vdo.com/media/ye5nn0io/vdo_tpms_oe-sensors_application_list_deplusen.pdf#page=4) and [Hyundai models (p. 2)](https://aftermarket.vdo.com/media/ye5nn0io/vdo_tpms_oe-sensors_application_list_deplusen.pdf#page=2). The dates are the first months listed for each application. Check the actual sensor marking, OE number and market before testing. Later model years may use different sensors.
+
+| Vehicle | First month in VDO catalogue | OE sensor number |
+|---|---|---|
+| Kia Sportage (QL) | 10.2015 | `52933-D9100` |
+| Kia Niro | 04.2016 | `52933-D4100` |
+| Kia Optima (JF) | 08.2015 | `52933-D4100` |
+| Kia Soul (SK3) | 02.2018 | `52933-D4100` |
+| Hyundai Grandeur (HG, IG) | 03.2014 | `52933-D4100` |
+| Hyundai IONIQ Hybrid | 06.2016 | `52933-D4100` |
+
+A matching sensor marking makes WAKE worth trying. It does not guarantee a response to this command or successful decoding by the 433.92 MHz Hyundai-VDO preset.
 
 ## Start here
 
