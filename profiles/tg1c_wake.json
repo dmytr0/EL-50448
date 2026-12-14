@@ -1,0 +1,837 @@
+{
+  "name": "Continental TG1C stock wake candidate for Hamaton",
+  "status": "Pickup verified. Bench responses observed with HTS-A71BM profile 09A8 v1. See docs/RESULTS.md.",
+  "repository": "https://github.com/jh502/TPMSFlipper",
+  "commit": "b55d63e64e36d224fbe25ad9ae4debe205c87cb2",
+  "encoder_license": "GPL-2.0-or-later",
+  "encoder_sha256": "e854d7aa3bdbf90f4b3f8e73fd7cd435b35c90ad105460a0dfb94f820ee209f9",
+  "payload_hex": "9E A1 EC 39 93 C6",
+  "carrier_hz": 125000,
+  "carrier_duty_percent": 50,
+  "slot_us": 128,
+  "slot_count": 184,
+  "frame_us": 23552,
+  "lead_us": 2048,
+  "gap_us": 8000,
+  "cycle_us": 33600,
+  "burst_ms": 10000,
+  "listen_ms": 2000,
+  "slots": [
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1
+  ],
+  "segments": [
+    {
+      "carrier_on": true,
+      "duration_us": 2176
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 384
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 384
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 256
+    },
+    {
+      "carrier_on": true,
+      "duration_us": 128
+    },
+    {
+      "carrier_on": false,
+      "duration_us": 8000
+    }
+  ],
+  "notes": [
+    "1 means carrier present; determine the physical control polarity by measurement.",
+    "Lead and gap follow upstream docs/FINDINGS.md; they are outside the 184-slot frame.",
+    "Force the physical transmitter inactive after the frame, on cancellation, and on error.",
+    "This exports the ordinary wake only, with no exit-shipping or bootloader commands."
+  ]
+}

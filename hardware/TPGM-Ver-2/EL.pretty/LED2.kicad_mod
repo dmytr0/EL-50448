@@ -1,0 +1,80 @@
+(footprint "LED2"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "LED2"
+		(at -2.8042 0 0)
+		(layer "F.SilkS")
+		(uuid "17751c03-2e7c-496e-aee3-6a15b9e89066")
+		(effects
+			(font
+				(size 0.82 0.82)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Value" "Green"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "87722281-42d3-432e-b9b9-a3d5052d45cf")
+		(effects
+			(font
+				(size 0.5 0.5)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "ab8a6527-3dec-4a02-b712-326b785199f4")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "6abc63e4-a1c0-48b1-a7d1-49ead7c84e51")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_rect
+		(start -0.291 -1.7169)
+		(end 0.291 1.7169)
+		(stroke
+			(width 0.11)
+			(type default)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "a6ff08ba-692d-4339-884c-78ebbedb6451")
+	)
+	(pad "1" thru_hole oval
+		(at 0 1.455)
+		(size 1.8624 1.2513)
+		(drill 0.65)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "8d8a70e4-85b8-5be9-a637-9ca7e12e522a")
+	)
+	(pad "2" thru_hole oval
+		(at 0 -1.455)
+		(size 1.8624 1.2513)
+		(drill 0.65)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "8366a3a0-8852-543c-9cac-0544e307dc76")
+	)
+	(embedded_fonts no)
+)

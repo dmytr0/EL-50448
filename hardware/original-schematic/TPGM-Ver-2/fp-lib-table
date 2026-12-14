@@ -1,0 +1,1 @@
+(fp_lib_table (version 7) (lib (name "EL")(type "KiCad")(uri "${KIPRJMOD}/EL.pretty")(options "")(descr "Photo-derived land patterns")))

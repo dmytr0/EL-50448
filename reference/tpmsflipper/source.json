@@ -1,0 +1,18 @@
+{
+  "repository": "https://github.com/jh502/TPMSFlipper",
+  "commit": "b55d63e64e36d224fbe25ad9ae4debe205c87cb2",
+  "files": [
+    "LICENSE",
+    "docs/CARS.md",
+    "docs/FINDINGS.md",
+    "flipper/dev/lf_lab/tg1c_frame.h",
+    "flipper/tpmsflipper/tg1c_frame.h",
+    "flipper/tpmsflipper/tg1c_lf_dma.c",
+    "flipper/tpmsflipper/tg1c_lf_dma.h",
+    "flipper/tpmsflipper/tpms_lf.c",
+    "flipper/tpmsflipper/tpms_lf.h",
+    "flipper/tpmsflipper/tpms_lf_envelope.c",
+    "flipper/tpmsflipper/tpms_lf_envelope.h",
+    "licenses/MIT-flipper-zero-tpms.txt"
+  ]
+}

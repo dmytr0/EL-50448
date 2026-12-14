@@ -1,0 +1,7 @@
+*.patch -whitespace -text
+*.csv -text
+*.uf2 binary
+*.gz binary
+/hardware/original-schematic/** -text
+**/Copper.svg -whitespace
+profiles/tg1c_wake.csv whitespace=cr-at-eol

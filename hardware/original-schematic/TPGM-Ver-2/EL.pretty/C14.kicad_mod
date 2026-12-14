@@ -1,0 +1,80 @@
+(footprint "C14"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(property "Reference" "C14"
+		(at -1.8915 -0.6984 0)
+		(layer "F.SilkS")
+		(uuid "25029eda-f177-49c4-a148-a2c7e474d62c")
+		(effects
+			(font
+				(size 0.82 0.82)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Value" "C? · film"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "b8839f02-6c61-4ddb-a593-bfff1a7cae85")
+		(effects
+			(font
+				(size 0.5 0.5)
+				(thickness 0.1)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "78f18c64-e837-466d-98b7-f2b96cb20b99")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "3c4efd65-4d60-4087-9c92-2d906508d306")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(duplicate_pad_numbers_are_jumpers no)
+	(fp_rect
+		(start -0.291 -7.7406)
+		(end 0.291 7.6824)
+		(stroke
+			(width 0.11)
+			(type default)
+		)
+		(fill no)
+		(layer "F.Fab")
+		(uuid "313f6aa9-e7bb-4823-ac38-cca71ebad247")
+	)
+	(pad "1" thru_hole oval
+		(at 0 7.4205)
+		(size 3.3174 3.0264)
+		(drill 0.65)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "a9bee9c2-b8bd-5b0a-9b31-81fb3d0ca3f7")
+	)
+	(pad "2" thru_hole oval
+		(at 0 -7.4787)
+		(size 3.3174 3.0264)
+		(drill 0.65)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "6287b6e5-c3d7-593b-b27e-27937e9d5441")
+	)
+	(embedded_fonts no)
+)

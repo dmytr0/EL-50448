@@ -1,0 +1,10 @@
+PASS waveforms, bounds, CRC, debounce, scan, cancellation, timeout, USB/BLE and disconnect
+OK DATA
+DONE DATA
+CANCEL WAKE
+DONE STOP
+PASS BLE mock, fragmentation, acknowledgements and command validation
+Verified application at 0x26000, 136240 bytes, 533 UF2 blocks, S140 FWID 0xB6
+UF2 SHA-256 bc0b6af626d21a5812107824d3b08e6423c1e32f5000a0b1af4b9aa42f2aa1f9
+!3F4D9670 DATA 298 9EA1EC3993C6
+!4C516962 RAW 1 2048,128,128,8000

@@ -1,0 +1,949 @@
+diff --git a/boards/lilygo-t-embed-cc1101/lilygo-t-embed-cc1101.ini b/boards/lilygo-t-embed-cc1101/lilygo-t-embed-cc1101.ini
+index 62bd400..daaa418 100644
+--- a/boards/lilygo-t-embed-cc1101/lilygo-t-embed-cc1101.ini
++++ b/boards/lilygo-t-embed-cc1101/lilygo-t-embed-cc1101.ini
+@@ -4,11 +4,12 @@ board = esp32s3
+ board_build.arduino.memory_type = qio_opi
+ board_build.partitions = custom_16Mb.csv
+ build_src_filter =${env.build_src_filter} +<../boards/lilygo-t-embed-cc1101>
++build_unflags = -Os -O2
+ build_flags =
+ 	${env.build_flags}
+ 
+ 	-Iboards/lilygo-t-embed-cc1101
+-	-O2
++	-Oz ; Keep the application within the 0x460000 Launcher slot.
+ 
+ 	; ==================== Framework Control Flags ====================
+ 	-DCORE_DEBUG_LEVEL=1  ; Arduino core log verbosity (0=none .. 5=verbose)
+diff --git a/flto_prep.py b/flto_prep.py
+index f8f8989..fdb752a 100644
+--- a/flto_prep.py
++++ b/flto_prep.py
+@@ -8,3 +8,9 @@ Import("env")
+ flags = env.get("LINKFLAGS", [])
+ if "-fno-lto" in flags:
+     env.Replace(LINKFLAGS=[f for f in flags if f != "-fno-lto"])
++
++# The ESP-IDF framework supplies link flags separately from the compile flags.
++# Apply the same size optimization when GCC generates code from the LTO objects.
++if env.get("PIOENV") == "lilygo-t-embed-cc1101":
++    optimization = {"-O", "-O0", "-O1", "-O2", "-O3", "-Og", "-Os", "-Oz", "-Ofast"}
++    env.Replace(LINKFLAGS=[flag for flag in env.get("LINKFLAGS", []) if flag not in optimization] + ["-Oz"])
+diff --git a/patch.py b/patch.py
+index 7c7959d..0b894cb 100644
+--- a/patch.py
++++ b/patch.py
+@@ -93,6 +93,19 @@ def load_checksum_file(input_file):
+ 
+ def minify_resource(source, kind):
+     raw = source.read()
++    terser = os.environ.get("BRUCE_LOCAL_TERSER")
++    if terser and os.environ.get("BRUCE_PACK_WEB") == "1" and kind in ("css", "html"):
++        options = ["cleancss"] if kind == "css" else [
++            "html-minifier-terser", "--collapse-whitespace", "--remove-comments",
++            "--minify-css", "true", "--minify-js", "true"
++        ]
++        options[0] = join(dirname(terser), options[0])
++        return subprocess.run(options, input=raw, capture_output=True, check=True).stdout
++    if kind == "javascript" and terser:
++        return subprocess.run(
++            [terser, "--compress", "--mangle"], input=raw,
++            capture_output=True, check=True
++        ).stdout
+     if os.environ.get("BRUCE_OFFLINE_WEB_ASSETS") == "1":
+         return raw
+     try:
+@@ -140,6 +153,12 @@ def prepare_www_files():
+         files_to_gzip.extend(glob.glob(join(data_src_dir, "*." + extension)))
+ 
+     files_checksum = hash_files(files_to_gzip)
++    terser = os.environ.get("BRUCE_LOCAL_TERSER")
++    if terser:
++        version = subprocess.check_output([terser, "--version"]).strip()
++        if os.environ.get("BRUCE_PACK_WEB") == "1":
++            version += b"-packed-v1"
++        files_checksum = hashlib.sha256(files_checksum.encode() + version).hexdigest()
+     if files_checksum == checksum:
+         print("[GZIP & EMBED INTO HEADER] - Nothing to process.")
+         return
+@@ -178,6 +197,10 @@ def prepare_www_files():
+ 
+             with open(gz_file, "rb") as gz:
+                 compressed_data = gz.read()
++                if os.environ.get("BRUCE_PACK_WEB") == "1":
++                    import zopfli.gzip
++                    compressed_data = zopfli.gzip.compress(minified)
++                    assert gzip.decompress(compressed_data) == minified
+                 var_name = basename(file).replace(".", "_")
+ 
+                 header.write(f"const uint8_t {var_name}[] PROGMEM = {{\n")
+diff --git a/src/core/serial_commands/util_commands.cpp b/src/core/serial_commands/util_commands.cpp
+index f81140b..8e3458f 100644
+--- a/src/core/serial_commands/util_commands.cpp
++++ b/src/core/serial_commands/util_commands.cpp
+@@ -144,88 +144,75 @@ uint32_t helpCallback(cmd *c) {
+     serialDevice->print(BRUCE_VERSION);
+     serialDevice->print("\nThese shell commands are defined internally.\n");
+ 
+-    serialDevice->println("\nWiFi Commands:");
+-    serialDevice->println("  wifi off (Disconnects Wifi)");
+-    serialDevice->println(
+-        "  wifi on  (Connects to a known Wifi network. if there's no known network, starts in AP Mode)"
+-    );
+-    serialDevice->println("  wifi add \"SSID\" \"Password\" (adds a network to the list)");
+-    serialDevice->println("  arp - Starts Scan Hosts ARP Scanner");
+-    serialDevice->println("  listen   - Starts listening TCP default port");
+-    serialDevice->println("  sniffer - Starts Raw Sniffer");
+-    serialDevice->println("\nWebUI Commands:");
+-    serialDevice->println("  webui      - WebUI Webserver start");
+-    serialDevice->println("\nIR Commands:");
+-    serialDevice->println("  ir rx <timeout>      - Read an IR signal and print the dump on serialDevice->");
+-    serialDevice->println(
+-        "  ir rx raw <timeout>  - Read an IR signal in RAW mode and print the dump on serialDevice->"
+-    );
+-    serialDevice->println("  ir tx <protocol> <address> <decoded_value>  - Send a custom decoded IR signal.");
+-    serialDevice->println(
++    // Share the print call for the static help text to save application flash.
++    serialDevice->print(
++        "\nWiFi Commands:" "\r\n"
++        "  wifi off (Disconnects Wifi)" "\r\n"
++        "  wifi on  (Connects to a known Wifi network. if there's no known network, starts in AP Mode)" "\r\n"
++        "  wifi add \"SSID\" \"Password\" (adds a network to the list)" "\r\n"
++        "  arp - Starts Scan Hosts ARP Scanner" "\r\n"
++        "  listen   - Starts listening TCP default port" "\r\n"
++        "  sniffer - Starts Raw Sniffer" "\r\n"
++        "\nWebUI Commands:" "\r\n"
++        "  webui      - WebUI Webserver start" "\r\n"
++        "\nIR Commands:" "\r\n"
++        "  ir rx <timeout>      - Read an IR signal and print the dump on serialDevice->" "\r\n"
++        "  ir rx raw <timeout>  - Read an IR signal in RAW mode and print the dump on serialDevice->" "\r\n"
++        "  ir tx <protocol> <address> <decoded_value>  - Send a custom decoded IR signal." "\r\n"
+         "  ir tx_from_file <ir file path> [hide default UI true/false] - Send an IR signal saved in "
+-        "storage. Optionally hide the default UI."
+-    );
++        "storage. Optionally hide the default UI." "\r\n"
+ 
+-    serialDevice->println("\nRF Commands:");
+-    serialDevice->println(
+-        "  subghz rx <timeout>       - Read an RF signal and print the dump on serialDevice-> (alias: rf rx)"
+-    );
+-    serialDevice->println(
++        "\nRF Commands:" "\r\n"
++        "  subghz rx <timeout>       - Read an RF signal and print the dump on serialDevice-> (alias: rf rx)" "\r\n"
+         "  subghz rx raw <timeout>   - Read an RF signal in RAW mode and print the dump on serialDevice-> "
+         "(alias: "
+-        "rf rx raw)"
+-    );
+-    serialDevice->println(
++        "rf rx raw)" "\r\n"
+         "  subghz tx <decoded_value> <frequency> <te> <count>  - Send a custom decoded RF signal. (alias: rf "
+-        "tx)"
+-    );
+-    serialDevice->println(
++        "tx)" "\r\n"
+         "  subghz tx_from_file <sub file path> [hide default UI true/false] - Send an RF signal "
+-        "saved in storage. Optionally hide the default UI."
+-    );
++        "saved in storage. Optionally hide the default UI." "\r\n"
+ 
+-    serialDevice->println("\nAudio Commands:");
+-    serialDevice->println("  music_player <audio file path>  - Play an audio file.");
+-    serialDevice->println("  tone <frequency> <duration>  - Play a single squarewave audio tone.");
+-    serialDevice->println("  say <text>   - Text-To-Speech (speaker required).");
++        "\nAudio Commands:" "\r\n"
++        "  music_player <audio file path>  - Play an audio file." "\r\n"
++        "  tone <frequency> <duration>  - Play a single squarewave audio tone." "\r\n"
++        "  say <text>   - Text-To-Speech (speaker required)." "\r\n"
+ 
+-    serialDevice->println("\nUI Commands:");
+-    serialDevice->println("  screen color rgb <r> <g> <b>  - Change the UI main color.");
+-    serialDevice->println("  screen color hex <RRGGBB>     - Change the UI main color.");
+-    serialDevice->println("  screen brightness <0-255>     - Change the screen backlight.");
+-    serialDevice->println("  clock                         - Show the clock UI.");
++        "\nUI Commands:" "\r\n"
++        "  screen color rgb <r> <g> <b>  - Change the UI main color." "\r\n"
++        "  screen color hex <RRGGBB>     - Change the UI main color." "\r\n"
++        "  screen brightness <0-255>     - Change the screen backlight." "\r\n"
++        "  clock                         - Show the clock UI." "\r\n"
+ 
+ #ifdef HAS_RGB_LED
+-    serialDevice->println("\nRGB LED Commands:");
+-    serialDevice->println("  led <r/g/b> <0-255>      - Change a single channel of the RGB LED.");
+-    serialDevice->println("  led rgb <r> <g> <b>      - Change the RGB LED color.");
+-    serialDevice->println("  led hex <RRGGBB>         - Change the RGB LED color.");
+-    serialDevice->println("  led brightness <0-100>   - Change the RGB LED brightness.");
+-    serialDevice->println("  led effect <0-9>         - Change the RGB LED effect (0 = solid color).");
+-    serialDevice->println("  led off                  - Turn the RGB LED off.");
++        "\nRGB LED Commands:" "\r\n"
++        "  led <r/g/b> <0-255>      - Change a single channel of the RGB LED." "\r\n"
++        "  led rgb <r> <g> <b>      - Change the RGB LED color." "\r\n"
++        "  led hex <RRGGBB>         - Change the RGB LED color." "\r\n"
++        "  led brightness <0-100>   - Change the RGB LED brightness." "\r\n"
++        "  led effect <0-9>         - Change the RGB LED effect (0 = solid color)." "\r\n"
++        "  led off                  - Turn the RGB LED off." "\r\n"
+ #endif
+ 
+-    serialDevice->println("\nPower Management:");
+-    serialDevice->println("  battery, bat              - Show battery percentage and charging state.");
+-    serialDevice->println("  power <off/reboot/sleep>  - General power management.");
++        "\nPower Management:" "\r\n"
++        "  battery, bat              - Show battery percentage and charging state." "\r\n"
++        "  power <off/reboot/sleep>  - General power management." "\r\n"
+ 
+-    serialDevice->println("\nGPIO Commands:");
+-    serialDevice->println("  gpio mode <pin number> <0/1>  - Set GPIO pins mode (0=input, 1=output).");
+-    serialDevice->println("  gpio set <pin number> <0/1>   - Direct GPIO pins control (0=off, 1=on).");
++        "\nGPIO Commands:" "\r\n"
++        "  gpio mode <pin number> <0/1>  - Set GPIO pins mode (0=input, 1=output)." "\r\n"
++        "  gpio set <pin number> <0/1>   - Direct GPIO pins control (0=off, 1=on)." "\r\n"
+ 
+-    serialDevice->println("\nI2C and Storage:");
+-    serialDevice->println("  i2c scan                - Scan for modules connected to the I2C bus.");
+-    serialDevice->println(
++        "\nI2C and Storage:" "\r\n"
++        "  i2c scan                - Scan for modules connected to the I2C bus." "\r\n"
+         "  storage <list/remove/mkdir/rename/read/write/copy/md5/crc32> <file path>  - Common file "
+-        "management commands."
++        "management commands." "\r\n"
++        "  ls - Same as storage list" "\r\n"
++
++        "\nSettings:" "\r\n"
++        "  settings                - View all the current settings." "\r\n"
++        "  settings <name>         - View a single setting value." "\r\n"
++        "  settings <name> <new value>  - Alter a single setting value." "\r\n"
++        "  factory_reset           - Reset to default configuration." "\r\n"
+     );
+-    serialDevice->println("  ls - Same as storage list");
+-
+-    serialDevice->println("\nSettings:");
+-    serialDevice->println("  settings                - View all the current settings.");
+-    serialDevice->println("  settings <name>         - View a single setting value.");
+-    serialDevice->println("  settings <name> <new value>  - Alter a single setting value.");
+-    serialDevice->println("  factory_reset           - Reset to default configuration.");
+ 
+     return true;
+ }
+diff --git a/src/modules/rf/protocols/decoders/rf_decoder_hyundai_vdo_tpms.cpp b/src/modules/rf/protocols/decoders/rf_decoder_hyundai_vdo_tpms.cpp
+new file mode 100644
+index 0000000..dbce992
+--- /dev/null
++++ b/src/modules/rf/protocols/decoders/rf_decoder_hyundai_vdo_tpms.cpp
+@@ -0,0 +1,143 @@
++// SPDX-License-Identifier: AGPL-3.0-or-later
++#include "rf_decoder_hyundai_vdo_tpms.h"
++#include "rf_decoder_tpms.h"
++#include "rf_decoder_tpms_helpers.h"
++#include <algorithm>
++
++namespace {
++// Frame format cross-checked against rtl_433's tpms_hyundai_vdo and SDR captures.
++constexpr uint32_t Sync = 0x55555556;
++constexpr unsigned PacketBytes = 10;
++
++bool validPacket(const uint8_t (&packet)[PacketBytes]) {
++    return tpms_crc8(packet, PacketBytes - 1, 0xAA, 0x07) == packet[PacketBytes - 1];
++}
++
++struct PacketMatch {
++    size_t lastDuration;
++    uint64_t key;
++    uint16_t fix;
++    uint8_t chipTime;
++};
++
++void decodeChips(
++    const std::vector<bool> &chips, const std::vector<uint16_t> &source,
++    unsigned chipTime, std::vector<PacketMatch> &matches
++) {
++    constexpr unsigned SyncChips = 32;
++    constexpr unsigned MinSyncChips = 24;
++    constexpr unsigned DataChips = PacketBytes * 16;
++    uint32_t shift = 0;
++    for (size_t i = 0; i + DataChips < chips.size(); ++i) {
++        shift = (shift << 1) | chips[i];
++        const size_t available = i + 1;
++        if (available < MinSyncChips) continue;
++        // Accept a preamble clipped at the start of a capture or after a long gap.
++        const uint32_t mask = UINT32_MAX >> (SyncChips - std::min<size_t>(available, SyncChips));
++        const bool activeHigh = ((shift ^ Sync) & mask) == 0;
++        if (!activeHigh && ((shift ^ ~Sync) & mask) != 0) continue;
++        uint8_t packet[PacketBytes];
++        unsigned count = tpms_convert_from_line_code(
++            packet, sizeof(packet), chips, i + 1, chips.size(),
++            activeHigh ? "01" : "10", activeHigh ? "10" : "01"
++        );
++        if (count != PacketBytes * 8 || !validPacket(packet)) continue;
++
++        PacketMatch match{source[i + DataChips], 0,
++                          uint16_t((uint16_t(packet[8]) << 8) | packet[9]), uint8_t(chipTime)};
++        for (unsigned j = 0; j < 8; ++j) match.key = (match.key << 8) | packet[j];
++
++        // Match lists are short and almost ordered. Insert in place so attempts
++        // at other rates can contribute without duplicating the same RF packet.
++        size_t at = matches.size();
++        while (at && matches[at - 1].lastDuration >= match.lastDuration) {
++            const auto &previous = matches[at - 1];
++            if (previous.lastDuration == match.lastDuration && previous.key == match.key &&
++                previous.fix == match.fix) break;
++            --at;
++        }
++        if (!at || matches[at - 1].lastDuration < match.lastDuration) {
++            matches.push_back(match);
++            for (size_t j = matches.size() - 1; j > at; --j) matches[j] = matches[j - 1];
++            matches[at] = match;
++        }
++        i += DataChips;
++        shift = 0;
++    }
++}
++
++void decodeAtRate(
++    const std::vector<int> &durations, unsigned chipTime, int edgeBias, std::vector<PacketMatch> &matches
++) {
++    std::vector<bool> chips;
++    std::vector<uint16_t> source;
++    for (size_t index = 0; index < durations.size(); ++index) {
++        const int duration = durations[index];
++        const int64_t width = duration < 0 ? -int64_t(duration) - edgeBias : int64_t(duration) + edgeBias;
++        if (width <= 0) continue;
++        const unsigned count = (width + chipTime / 2) / chipTime;
++        if (count > 2) {
++            decodeChips(chips, source, chipTime, matches);
++            chips.clear();
++            source.clear();
++        } else {
++            for (unsigned i = 0; i < count; ++i) {
++                chips.push_back(duration > 0);
++                source.push_back(index);
++            }
++        }
++    }
++    decodeChips(chips, source, chipTime, matches);
++}
++
++std::vector<PacketMatch> findMatches(const std::vector<int> &durations) {
++    if (durations.size() > UINT16_MAX) return {};
++    std::vector<PacketMatch> matches;
++    decodeAtRate(durations, 52, 0, matches);
++    decodeAtRate(durations, 42, 0, matches);
++    // A shifted FSK slicer threshold stretches one level and shrinks the other.
++    decodeAtRate(durations, 52, 3, matches);
++    decodeAtRate(durations, 52, -3, matches);
++    return matches;
++}
++
++void fillCode(const PacketMatch &match, RfCodes &out) {
++    out.protocol = RF_HYUNDAI_VDO_TPMS;
++    out.preset = RF_HYUNDAI_VDO_RX_PRESET;
++    out.Bit = PacketBytes * 8;
++    out.te = match.chipTime;
++    out.key = match.key;
++    out.serial = uint32_t(match.key >> 24);
++    out.fix = match.fix;
++}
++}
++
++void rf_visit_hyundai_vdo_tpms_frames(
++    const std::vector<int> &durations, void (*visit)(RfCodes &, void *), void *context
++) {
++    const auto matches = findMatches(durations);
++    RfCodes decoded{};
++    for (const auto &match : matches) {
++        fillCode(match, decoded);
++        visit(decoded, context);
++    }
++}
++
++bool rf_decode_hyundai_vdo_tpms(const std::vector<int> &durations, RfCodes &out) {
++    const auto matches = findMatches(durations);
++    if (matches.empty()) return false;
++    out = RfCodes{};
++    fillCode(matches.front(), out);
++    return true;
++}
++
++bool rf_hyundai_vdo_tpms_crc(const RfCodes &code) {
++    if (code.Bit != PacketBytes * 8 || code.fix > 0xFFFF ||
++        code.serial != static_cast<uint32_t>(code.key >> 24))
++        return false;
++    uint8_t packet[PacketBytes];
++    for (unsigned i = 0; i < 8; ++i) packet[i] = static_cast<uint8_t>(code.key >> (56 - i * 8));
++    packet[8] = static_cast<uint8_t>(code.fix >> 8);
++    packet[9] = static_cast<uint8_t>(code.fix);
++    return validPacket(packet);
++}
+diff --git a/src/modules/rf/protocols/decoders/rf_decoder_hyundai_vdo_tpms.h b/src/modules/rf/protocols/decoders/rf_decoder_hyundai_vdo_tpms.h
+new file mode 100644
+index 0000000..6e1cb8e
+--- /dev/null
++++ b/src/modules/rf/protocols/decoders/rf_decoder_hyundai_vdo_tpms.h
+@@ -0,0 +1,12 @@
++#pragma once
++
++#include "../rf_protocol.h"
++
++constexpr char RF_HYUNDAI_VDO_TPMS[] = "Hyundai_VDO_TPMS";
++constexpr char RF_HYUNDAI_VDO_RX_PRESET[] = "2FSKTpmsVdoAsync";
++
++void rf_visit_hyundai_vdo_tpms_frames(
++    const std::vector<int> &durations, void (*visit)(RfCodes &, void *), void *context
++);
++bool rf_decode_hyundai_vdo_tpms(const std::vector<int> &durations, RfCodes &out);
++bool rf_hyundai_vdo_tpms_crc(const RfCodes &code);
+diff --git a/src/modules/rf/protocols/rf_fsk_receive_profile.h b/src/modules/rf/protocols/rf_fsk_receive_profile.h
+index b273ecf..9909b2d 100644
+--- a/src/modules/rf/protocols/rf_fsk_receive_profile.h
++++ b/src/modules/rf/protocols/rf_fsk_receive_profile.h
+@@ -4,6 +4,7 @@
+ // Reference: 3fb1d51727733d2007abc5ec636a89328857803e,
+ // lib/subghz/devices/cc1101_configs.c (2FSK asynchronous presets).
+ #pragma once
++#include "decoders/rf_decoder_hyundai_vdo_tpms.h"
+ #include <cstdint>
+ #include <cstring>
+ 
+@@ -11,14 +12,18 @@ enum class RfFskReceiveProfileResult { NotFsk, Applied, Failed };
+ 
+ // Caller must put the radio in IDLE first and enter RX only after success.
+ // This is deliberately RX-only: the legacy shared preset table also drives TX.
+-// Frequency, board calibration and PA settings remain owned by the radio driver.
++// The VDO preset clears the inherited frequency offset and uses the packet engine.
+ template <typename WriteRegister, typename ReadRegister>
+ RfFskReceiveProfileResult rf_apply_fsk_receive_profile(
+     const char *name, WriteRegister writeRegister, ReadRegister readRegister
+ ) {
+     const bool wide = name && std::strcmp(name, "2FSKDev476Async") == 0;
+     const bool narrow = name && std::strcmp(name, "2FSKDev238Async") == 0;
+-    if (!wide && !narrow) return RfFskReceiveProfileResult::NotFsk;
++    const bool tpms = name && std::strcmp(name, RF_HYUNDAI_VDO_RX_PRESET) == 0;
++    if (!wide && !narrow && !tpms) return RfFskReceiveProfileResult::NotFsk;
++    const uint8_t bandwidthAndRate = tpms ? 0x69 : 0x67;
++    const uint8_t legacyDeviation = wide ? 0x47 : 0x04;
++    const uint8_t deviation = tpms ? 0x45 : legacyDeviation;
+ 
+     struct Register { uint8_t address, value; };
+     const Register registers[] = {
+@@ -29,9 +34,9 @@ RfFskReceiveProfileResult rf_apply_fsk_receive_profile(
+         {0x14, 0x00}, // MDMCFG0
+         {0x13, 0x02}, // MDMCFG1
+         {0x12, 0x04}, // MDMCFG2: 2-FSK
+-        {0x11, 0x83}, // MDMCFG3: 4.79794 kBaud
+-        {0x10, 0x67}, // MDMCFG4: 270.833333 kHz receive bandwidth
+-        {0x15, uint8_t(wide ? 0x47 : 0x04)}, // DEVIATN: 47.60742 / 2.380371 kHz
++        {0x11, 0x83}, // MDMCFG3: data rate mantissa
++        {0x10, bandwidthAndRate}, // 270.83 kHz RX bandwidth, 19.192 kBaud for TPMS
++        {0x15, deviation}, // 41.26 kHz deviation for TPMS
+         {0x18, 0x18}, // MCSM0: calibrate when entering RX
+         {0x19, 0x16}, // FOCCFG: FSK frequency compensation
+         {0x1D, 0x91}, // AGCCTRL0: restore FSK gain control after OOK setup
+@@ -45,5 +50,16 @@ RfFskReceiveProfileResult rf_apply_fsk_receive_profile(
+         if (!writeRegister(reg.address, reg.value)) return RfFskReceiveProfileResult::Failed;
+     for (const auto &reg : registers)
+         if (readRegister(reg.address) != reg.value) return RfFskReceiveProfileResult::Failed;
++    if (tpms) {
++        // Sync on the last 16 chips of 55555556. Receive Manchester pairs as
++        // 20 bytes and 2 status bytes. CRC-8 is checked by the VDO decoder.
++        const Register packet[] = {
++            {0x0C, 0}, {0x04, 0x55}, {0x05, 0x56}, {0x06, 20},
++            {0x08, 0}, {0x12, 2}, {0x17, 0x30}, // IDLE after packet
++        };
++        for (const auto &reg : packet)
++            if (!writeRegister(reg.address, reg.value) || readRegister(reg.address) != reg.value)
++                return RfFskReceiveProfileResult::Failed;
++    }
+     return RfFskReceiveProfileResult::Applied;
+ }
+diff --git a/src/modules/rf/protocols/rf_presets.cpp b/src/modules/rf/protocols/rf_presets.cpp
+index 1dde711..135f605 100644
+--- a/src/modules/rf/protocols/rf_presets.cpp
++++ b/src/modules/rf/protocols/rf_presets.cpp
+@@ -1,4 +1,5 @@
+ #include "rf_presets.h"
++#include "decoders/rf_decoder_hyundai_vdo_tpms.h"
+ 
+ // Canonical preset table. Values reproduce exactly the parameters that used
+ // to be inlined in sendRfCommand(): a field at 0 means "keep module default".
+@@ -10,6 +11,7 @@ static const RfPreset rf_presets[] = {
+     {"Ook650Async",                  2, 0.0f,       650.f, 0.0f,     2},
+     {"2FSKDev238Async",              0, 2.380371f,  238.f, 0.0f,     1},
+     {"2FSKDev476Async",              0, 47.60742f,  476.f, 0.0f,     1},
++    {RF_HYUNDAI_VDO_RX_PRESET,       0, 41.25977f,  270.83f, 19.192f, 1},
+     {"MSK99_97KbAsync",              4, 47.60742f,  0.0f,  99.97f,   1},
+     {"GFSK9_99KbAsync",              1, 19.042969f, 0.0f,  9.996f,   1},
+ };
+diff --git a/src/modules/rf/protocols/rf_protocol_engine.cpp b/src/modules/rf/protocols/rf_protocol_engine.cpp
+index 9143f59..ebf3f8a 100644
+--- a/src/modules/rf/protocols/rf_protocol_engine.cpp
++++ b/src/modules/rf/protocols/rf_protocol_engine.cpp
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "rf_protocol_engine.h"
+ #include "rf_codec.h"
++#include "decoders/rf_decoder_hyundai_vdo_tpms.h"
+ #include "rf_decode_limits.h"
+ #include "rf_presets.h"
+ #include "rf_registry.h"
+@@ -203,12 +204,13 @@ void addNativeFrame(JsonArray frames, const RfCodes &code, const char *original
+     JsonObject frame = frames.add<JsonObject>();
+     frame["protocol"] = std::string(code.protocol.c_str());
+     frame["encoder"] = rf_protocol_has_encoder(code.protocol);
+-    frame["validation"] = "not-verified";
++    frame["validation"] = code.protocol == RF_HYUNDAI_VDO_TPMS ? "passed" : "not-verified";
+     // Beta encoders replay Key (CAME Twee uses Serial); editing decoded
+     // Button/Counter alone would not regenerate a corresponding payload.
+     frame["fieldEditing"] = false;
+-    frame["data"] = std::string(original ? original : rf_protocol_serialize(code).c_str());
+-    frame["text"] = std::string(rf_protocol_serialize(code).c_str());
++    const String text = rf_protocol_serialize(code);
++    frame["data"] = std::string(original ? original : text.c_str());
++    frame["text"] = std::string(text.c_str());
+ }
+ bool fromFrame(JsonObjectConst frame, RfCodes &out) {
+     const char *data = frame["data"] | "";
+@@ -281,6 +283,10 @@ String rf_protocol_serialize(const RfCodes &code) {
+     out << "\nTE: " << code.te << "\nSerial: " << serial << "\nButton: " << unsigned(code.btn)
+         << "\nCounter: " << code.cnt << "\nManufacture: " << code.mf_name.c_str() << "\nSeed: " << seed
+         << "\nFix: " << fix << "\nHop: " << hop << '\n';
++    if (code.protocol == RF_HYUNDAI_VDO_TPMS && rf_hyundai_vdo_tpms_crc(code)) {
++        out << "Pressure_kPa: " << ((code.key >> 8) & 0xFF) * 1.375
++            << "\nTemperature_C: " << int(code.key & 0xFF) - 50 << "\nIntegrity: CRC-8\n";
++    }
+     return out.str().c_str();
+ }
+ 
+@@ -326,7 +332,7 @@ String rf_protocol_decode_json(const char *input) {
+         }
+         return nullptr;
+     };
+-    if (raw) {
++    if (raw && fields["Preset"] != RF_HYUNDAI_VDO_RX_PRESET) {
+         for (int i = 0; i < rf_protocol_ext_count() && frames.size() < 16; ++i) {
+             const auto *def = rf_protocol_ext_at(i);
+             if (def->stream)
+@@ -339,15 +345,27 @@ String rf_protocol_decode_json(const char *input) {
+     if (!raw && nativeName(name.c_str()) && !(definition && definition->stream)) {
+         RfCodes code;
+         if (!nativeFields(fields, code)) return failure("Invalid native protocol fields");
++        if (code.protocol == RF_HYUNDAI_VDO_TPMS && !rf_hyundai_vdo_tpms_crc(code))
++            return failure("Invalid Hyundai-VDO TPMS CRC");
+         addNativeFrame(frames, code, input);
+     } else if (raw && frames.size() == 0) {
+         RfCodes code;
+-        if (nativeDecode(
+-                pulses, strtoul(fields["Frequency"].c_str(), nullptr, 10), fields["Preset"].c_str(), code
+-            ))
++        const uint32_t frequency = strtoul(fields["Frequency"].c_str(), nullptr, 10);
++        if (fields["Preset"] == RF_HYUNDAI_VDO_RX_PRESET) {
++            struct Output {
++                JsonArray frames;
++                uint32_t frequency;
++            } output{frames, frequency};
++            rf_visit_hyundai_vdo_tpms_frames(pulses, [](RfCodes &packet, void *context) {
++                const auto &output = *static_cast<Output *>(context);
++                packet.frequency = output.frequency;
++                addNativeFrame(output.frames, packet);
++            }, &output);
++        } else if (nativeDecode(pulses, frequency, fields["Preset"].c_str(), code)) {
+             addNativeFrame(frames, code);
++        }
+     }
+-    doc["limitReached"] = frames.size() >= 16;
++    doc["limitReached"] = fields["Preset"] != RF_HYUNDAI_VDO_RX_PRESET && frames.size() >= 16;
+     doc["serializationError"] = false;
+     return doc.overflowed() ? failure("Not enough memory") : jsonString(doc);
+ }
+diff --git a/src/modules/rf/protocols/rf_protocol_radio.cpp b/src/modules/rf/protocols/rf_protocol_radio.cpp
+index 818b1f9..f02802b 100644
+--- a/src/modules/rf/protocols/rf_protocol_radio.cpp
++++ b/src/modules/rf/protocols/rf_protocol_radio.cpp
+@@ -1,6 +1,7 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ #include "../rf_utils.h"
+ #include "rf_encoder.h"
++#include "decoders/rf_decoder_hyundai_vdo_tpms.h"
+ #include "rf_presets.h"
+ #include "rf_protocol_engine.h"
+ #include <cerrno>
+@@ -60,7 +61,7 @@ bool rf_protocol_transmit_raw(const char *input) {
+     bool validFrequency = (frequency >= 300000000 && frequency <= 348000000) ||
+                           (frequency >= 387000000 && frequency <= 464000000) ||
+                           (frequency >= 779000000 && frequency <= 928000000);
+-    if (!rp || !validFrequency || protocol != "RAW" || pulses.empty() ||
++    if (!rp || preset == RF_HYUNDAI_VDO_RX_PRESET || !validFrequency || protocol != "RAW" || pulses.empty() ||
+         bruceConfigPins.rfModule != CC1101_SPI_MODULE)
+         return false;
+     if (!initRfModule("tx", frequency / 1000000.0f)) return false;
+diff --git a/src/modules/rf/protocols/rf_registry_ext.cpp b/src/modules/rf/protocols/rf_registry_ext.cpp
+index f7f1226..3741153 100644
+--- a/src/modules/rf/protocols/rf_registry_ext.cpp
++++ b/src/modules/rf/protocols/rf_registry_ext.cpp
+@@ -36,6 +36,7 @@
+ #include "decoders/rf_decoder_renault_tpms.h"
+ #include "decoders/rf_decoder_citroen_tpms.h"
+ #include "decoders/rf_decoder_toyota_tpms.h"
++#include "decoders/rf_decoder_hyundai_vdo_tpms.h"
+ // Phase 5 — Flipper ported OOK decoders
+ #include "decoders/rf_decoder_doitrand.h"
+ #include "decoders/rf_decoder_magellan.h"
+@@ -135,6 +136,8 @@ static const RfProtocolDef rf_ext_protocols[] = {
+     {"Elplast",               230,  {0, 0}, {0, 0},  {0, 0}, 18,   false, DECODE | RF_PF_FIXED_LEN,
+      rf_decode_elplast,            rf_encode_elplast},
+     // Phase 4 — TPMS decoders
++    {RF_HYUNDAI_VDO_TPMS,     52,   {0, 0}, {0, 0},  {0, 0}, 80,   false, DECODE | RF_PF_FIXED_LEN,
++     rf_decode_hyundai_vdo_tpms,   nullptr},
+     {"Schrader_TPMS",         120,  {0, 0}, {0, 0},  {0, 0}, 64,   false, DECODE | RF_PF_FIXED_LEN,
+      rf_decode_schrader_tpms,      nullptr},
+     {"Ford_TPMS",             52,   {0, 0}, {0, 0},  {0, 0}, 64,   false, DECODE | RF_PF_FIXED_LEN,
+diff --git a/src/modules/rf/rf_protopirate.cpp b/src/modules/rf/rf_protopirate.cpp
+index 52617f1..3353abd 100644
+--- a/src/modules/rf/rf_protopirate.cpp
++++ b/src/modules/rf/rf_protopirate.cpp
+@@ -6,10 +6,12 @@
+ #include "core/sd_functions.h"
+ #include "protocols/rf_presets.h"
+ #include "protocols/rf_decode_limits.h"
++#include "protocols/decoders/rf_decoder_hyundai_vdo_tpms.h"
+ #include "protocols/rf_protocol_engine.h"
+ #include "protocols/rf_keeloq.h" // keeloq_engine_keystore_load/free
+ #include "rf_scan.h"
+ #include <ArduinoJson.h>
++#include <Preferences.h>
+ #include <algorithm>
+ #include <climits>
+ #include <initializer_list>
+@@ -23,6 +25,8 @@ struct Entry {
+     std::shared_ptr<const String> raw;
+     bool encoder = false;
+     bool fieldEditing = true;
++    uint32_t rxCount = 0;
++    uint32_t lastRx = 0;
+     const String &rawData() const {
+         static const String empty;
+         return raw ? *raw : empty;
+@@ -156,11 +160,29 @@ bool response(const String &json, JsonDocument &doc, bool quiet = false) {
+ class ProtoPirate {
+     std::vector<Entry> history;
+     std::vector<float> frequencies = {315, 433.92f, 433.65f, 434.25f, 434.42f, 868.35f};
+-    const char *presets[4] = {"Ook650Async", "2FSKDev476Async", "Ook270Async", "2FSKDev238Async"};
+-    const char *labels[4] = {"AM650", "FM476", "AM270", "FM238"};
++    static constexpr int VdoPresetIndex = 4;
++    static constexpr int PresetCount = VdoPresetIndex + 1;
++    static constexpr int VdoFrequencyIndex = 1;
++    const char *presets[5] = {
++        "Ook650Async", "2FSKDev476Async", "Ook270Async", "2FSKDev238Async", RF_HYUNDAI_VDO_RX_PRESET
++    };
++    const char *labels[5] = {"AM650", "FM476", "AM270", "FM238", "TPMS VDO"};
+     int frequencyIndex = 1, presetIndex = -1;
+     bool hopping = false, receiveRequested = false;
+     size_t historyBytes = 0;
++    void selectPreset(int index, bool saveChoice) {
++        presetIndex = index;
++        if (index == VdoPresetIndex) {
++            frequencyIndex = VdoFrequencyIndex;
++            hopping = false;
++        }
++        if (!saveChoice) return;
++        Preferences settings;
++        if (settings.begin("protopirate", false)) {
++            settings.putUChar("rxPreset", index + 1);
++            settings.end();
++        }
++    }
+     size_t historyMemoryBytes() const {
+         size_t bytes = 0;
+         for (size_t i = 0; i < history.size(); ++i) {
+@@ -172,14 +194,20 @@ class ProtoPirate {
+         }
+         return bytes;
+     }
+-    void remember(const Entry &entry) {
++    void remember(Entry entry) {
+         size_t bytes = entry.bytes();
+         if (bytes > 200000) return;
+         // Repeated reception of the same decoded record updates its RAW sample
+         // and recency instead of filling the list with identical rows.
+         if (!entry.data.isEmpty()) {
+             for (auto it = history.begin(); it != history.end(); ++it) {
+-                if (it->data == entry.data) {
++                const bool sameVdoSensor = entry.name == RF_HYUNDAI_VDO_TPMS && it->name == entry.name &&
++                                           field(it->data, "Serial") == field(entry.data, "Serial");
++                if (it->data == entry.data || sameVdoSensor) {
++                    if (sameVdoSensor) {
++                        if (it->rxCount && !entry.rxCount) return;
++                        entry.rxCount += it->rxCount;
++                    }
+                     history.erase(it);
+                     break;
+                 }
+@@ -403,7 +431,7 @@ class ProtoPirate {
+         if (presetName.isEmpty()) presetName = field(data, "Preset");
+         const auto *preset = rf_find_preset(presetName);
+         int pi = -1;
+-        for (int i = 0; preset && i < 4; i++)
++        for (int i = 0; preset && i <= VdoPresetIndex; i++)
+             if (String(preset->name) == presets[i]) pi = i;
+         if (pi < 0) {
+             displayError("Unsupported receive preset", true);
+@@ -412,7 +440,7 @@ class ProtoPirate {
+         if (frequencies.size() > 6) frequencies.pop_back();
+         frequencies.push_back(hz / 1000000.0f);
+         frequencyIndex = frequencies.size() - 1;
+-        presetIndex = pi;
++        selectPreset(pi, true);
+         hopping = false;
+         receiveRequested = true;
+     }
+@@ -421,12 +449,26 @@ class ProtoPirate {
+             // Restore the capture list after viewers or nested actions, then
+             // overlay Bruce's compact options box without clearing the screen.
+             drawCaptureBackground(&entry);
++            if (entry.name == RF_HYUNDAI_VDO_TPMS) {
++                int action = choose(
++                    "TPMS VDO", {"View decoded fields", entry.rawData().indexOf("Bruce_VDO_FIFO:") >= 0 ? "Save FIFO symbols" : "Save original RAW", "Save decoded .sub",
++                                 "Receive matching signal", "Back"},
++                    0, MENU_TYPE_REGULAR
++                );
++                if (action < 0 || action == 4) return;
++                if (action == 0) view("TPMS VDO", entry.text);
++                if (action == 1) save(entry.rawData(), "RAW");
++                if (action == 2) save(entry.data, "decoded");
++                if (action == 3) matching(entry);
++                if (receiveRequested) return;
++                continue;
++            }
+             int action = choose(
+                 entry.name,
+                 {"View decoded fields",
+                  "Replay original RAW",
+                  "Emulate / encode",
+-                 "Save original RAW",
++                 entry.rawData().indexOf("Bruce_VDO_FIFO:") >= 0 ? "Save FIFO symbols" : "Save original RAW",
+                  "Save decoded .sub",
+                  "Timing analyzer",
+                  "Receive matching signal",
+@@ -503,11 +545,32 @@ class ProtoPirate {
+             int selected = entries.size() == 1 ? 0 : choose("Decoded frames", names);
+             if (selected >= 0) result(entries[selected]);
+         }
+-        for (const auto &entry : entries) remember(entry);
++        for (auto &entry : entries) {
++            if (live && entry.name == RF_HYUNDAI_VDO_TPMS) {
++                entry.rxCount = 1;
++                entry.lastRx = millis();
++            }
++            remember(std::move(entry));
++        }
+         return true;
+     }
+     String captureLabel(size_t index) const {
+         const Entry &entry = history[index];
++        if (entry.name == RF_HYUNDAI_VDO_TPMS) {
++            String id = field(entry.data, "Serial");
++            id.toUpperCase();
++            const bool known = false; // Optional local highlighting by ID.
++            const String pressure = field(entry.data, "Pressure_kPa");
++            char label[56];
++            const char *mark = known ? "*" : "";
++            if (entry.rxCount) {
++                snprintf(label, sizeof(label), "%s%s %s kPa x%lu %lus", mark, id.c_str(), pressure.c_str(),
++                         (unsigned long)entry.rxCount, (unsigned long)(millis() - entry.lastRx) / 1000);
++            } else {
++                snprintf(label, sizeof(label), "%s%s %s kPa", mark, id.c_str(), pressure.c_str());
++            }
++            return String(label);
++        }
+         String key = field(entry.data, "Key");
+         key.replace(" ", "");
+         String extra = field(entry.data, "Key_2");
+@@ -562,12 +625,20 @@ class ProtoPirate {
+             if (!history.empty() && (up || down))
+                 selected = (selected + (up ? -1 : 1) + int(history.size())) % int(history.size());
+ 
+-            bool scanning = presetIndex < 0 || hopping;
+-            int pi = presetIndex < 0 ? cycle % 4 : presetIndex;
+-            int fi = hopping ? (cycle / (presetIndex < 0 ? 4 : 1)) % frequencies.size() : frequencyIndex;
++            const bool hop = hopping && presetIndex != VdoPresetIndex;
++            bool scanning = presetIndex < 0 || hop;
++            int pi = presetIndex < 0 ? cycle % PresetCount : presetIndex;
++            int fi = hop ? (cycle / (presetIndex < 0 ? PresetCount : 1)) % frequencies.size()
++                         : frequencyIndex;
++            if (pi == VdoPresetIndex && presetIndex < 0 && fi != VdoFrequencyIndex) {
++                ++cycle;
++                started = millis();
++                continue;
++            }
+             uint32_t elapsed = millis() - started;
+-            int timeout =
+-                scanning ? std::max(1, int((elapsed < 12000 ? 12000 - elapsed : 0) + 999) / 1000) : 30;
++            int timeout = 30;
++            if (scanning) timeout = std::max(1, int((elapsed < 12000 ? 12000 - elapsed : 0) + 999) / 1000);
++            if (pi == VdoPresetIndex) timeout = 1; // Keep the displayed age current, even when RX is quiet.
+             std::vector<String> rows;
+             for (size_t i = 0; i < history.size(); ++i) rows.push_back(captureLabel(i));
+             rf_draw_capture_list(
+@@ -584,7 +655,6 @@ class ProtoPirate {
+                 }
+                 Entry unknown;
+                 if (analyze(raw, true, unknown)) {
+-                    started = millis();
+                     selected = history.empty() ? 0 : int(history.size()) - 1;
+                 } else {
+                     if (!unknown.rawData().isEmpty()) lastUnknown = unknown;
+@@ -660,6 +730,10 @@ class ProtoPirate {
+                 0, MENU_TYPE_REGULAR
+             );
+             if (action < 0 || action == 3) return;
++            if (presetIndex == VdoPresetIndex && action != 1) {
++                displayInfo("TPMS VDO uses 433.92 MHz", true);
++                continue;
++            }
+             if (action == 0) {
+                 std::vector<String> list;
+                 for (float f : frequencies) list.push_back(String(f) + " MHz");
+@@ -669,16 +743,22 @@ class ProtoPirate {
+             } else if (action == 1) {
+                 drawCaptureBackground();
+                 int n = choose(
+-                    "Preset", {"Auto", "AM650", "FM476", "AM270", "FM238"}, presetIndex + 1,
++                    "Preset", {"Auto", "AM650", "FM476", "AM270", "FM238", "TPMS VDO"}, presetIndex + 1,
+                     MENU_TYPE_REGULAR
+                 );
+-                if (n >= 0) presetIndex = n - 1;
++                if (n >= 0) selectPreset(n - 1, true);
+             } else hopping = !hopping;
+         }
+     }
+ 
+ public:
+     void run() {
++        Preferences preferences;
++        if (preferences.begin("protopirate", true)) {
++            const unsigned saved = preferences.getUChar("rxPreset", 0);
++            if (saved <= PresetCount) selectPreset(int(saved) - 1, false);
++            preferences.end();
++        }
+         for (;;) {
+             if (!receiveRequested) drawCaptureBackground();
+             int action = receiveRequested ? 0
+diff --git a/src/modules/rf/rf_scan.cpp b/src/modules/rf/rf_scan.cpp
+index 4377715..e44965d 100644
+--- a/src/modules/rf/rf_scan.cpp
++++ b/src/modules/rf/rf_scan.cpp
+@@ -1143,6 +1143,31 @@ String rf_scan(float start_freq, float stop_freq, int max_loops) {
+     return out;
+ }
+ 
++// Dedicated VDO RX: asynchronous FSK noise can keep RMT from seeing an idle gap.
++static bool pollVdo(std::vector<int> &out) {
++    auto &cc = ELECHOUSE_cc1101;
++    const byte state = cc.SpiReadStatus(CC1101_MARCSTATE) & 31;
++    if (state != 1 && state != 17) return false; // IDLE or RXFIFO_OVERFLOW
++    if ((cc.SpiReadStatus(CC1101_MARCSTATE) & 31) != state) return false;
++    byte fifo[22];
++    const bool ok = state == 1 && cc.SpiReadStatus(CC1101_RXBYTES) == sizeof(fifo) &&
++                    cc.SpiReadBurstReg(CC1101_RXFIFO, fifo, sizeof(fifo));
++    cc.SpiStrobe(CC1101_SFRX);
++    cc.SetRx();
++    if (!ok) return false;
++    // Reconstruct nominal chip widths, including the known sync prefix.
++    out.reserve(192);
++    for (int i = -4; i < 20; ++i) {
++        const byte b = i >= 0 ? fifo[i] : (i == -1 ? 0x56 : 0x55);
++        for (int mask = 128; mask; mask >>= 1) {
++            const int t = b & mask ? 52 : -52;
++            if (!out.empty() && (out.back() > 0) == (t > 0)) out.back() += t;
++            else out.push_back(t);
++        }
++    }
++    return true;
++}
++
+ void RfReceiveSession::stop() {
+     rx.end();
+     if (radioActive) deinitRfModule();
+@@ -1179,7 +1204,8 @@ String rfReceiveSignal(
+     RfReceiveSession oneShot;
+     RfReceiveSession &state = session ? *session : oneShot;
+     RfRxSession &rx = state.rx;
+-    if (!rx.active() || state.frequency != frequency || state.preset != rxPreset) {
++    const bool vdo = rxPreset == RF_HYUNDAI_VDO_RX_PRESET;
++    if (!(vdo ? state.radioActive : rx.active()) || state.frequency != frequency || state.preset != rxPreset) {
+         state.stop();
+         if (!initRfModule("rx", frequency)) return "";
+         state.radioActive = true;
+@@ -1203,6 +1229,7 @@ String rfReceiveSignal(
+                 ELECHOUSE_cc1101.setDRate(preset->dataRate ? preset->dataRate : 10.f);
+                 ELECHOUSE_cc1101.setPktFormat(3);
+             }
++            if (vdo) ELECHOUSE_cc1101.SpiStrobe(CC1101_SFRX);
+             ELECHOUSE_cc1101.SetRx();
+             for (uint8_t address = 0; address <= 0x2e; ++address) {
+                 char hex[4];
+@@ -1217,7 +1244,7 @@ String rfReceiveSignal(
+     #if defined(BOARD_HAS_PSRAM) && !defined(LITE_VERSION)
+         captureSymbols = 8192;
+     #endif
+-        if (!rx.begin(true, captureSymbols)) {
++        if (!vdo && !rx.begin(true, captureSymbols)) {
+             state.stop();
+             return "";
+         }
+@@ -1228,12 +1255,15 @@ String rfReceiveSignal(
+ 
+     String rawCapture;
+     const uint32_t started = millis();
++    int peak = -150;
+     // Headless JS owns the Back event; checking it here must not consume it.
+     while (!(headless ? EscPress : check(EscPress))) {
+         // The native capture list owns navigation; leave its events unconsumed.
+         if (interruptOnNavigation && (SelPress || NextPress || PrevPress || UpPress || DownPress)) break;
+         std::vector<int> durations;
+-        if (rx.poll(durations)) {
++        if (vdo && !session && millis() - started > 3)
++            peak = std::max(peak, ELECHOUSE_cc1101.getRssi());
++        if (vdo ? pollVdo(durations) : rx.poll(durations)) {
+             // In decode mode try KeeLoq, then the registry; raw mode skips decoding.
+             bool decoded =
+                 (!raw) && (rf_try_keeloq(durations, received) || rf_protocol_decode_capture(durations, uint32_t(frequency * 1000000), "Ook270Async", received));
+@@ -1309,10 +1339,12 @@ String rfReceiveSignal(
+                     subfile_out += "Bruce_RX_Preset: " + String(preset->name) + "\n";
+                     subfile_out += "Bruce_RX_Registers: " + registers + "\n";
+                 }
++                if (vdo) subfile_out += "Bruce_VDO_FIFO: nominal 52us, sync reconstructed\n";
+                 subfile_out += "Bruce_Buffer_Full: " + String(rx.bufferFull() ? 1 : 0) + "\n";
+                 subfile_out += raw ? rawCapture : "RAW_Data: " + received.data;
+             }
+             // poll() has already rearmed RX; keep it active during decoding.
++            if (vdo && !session) Serial.printf("VDO peak %d dBm\n", peak);
+             if (!session) state.stop();
+             return subfile_out;
+         }
+@@ -1321,6 +1353,7 @@ String rfReceiveSignal(
+         vTaskDelay(1);
+     }
+ 
++    if (vdo && !session) Serial.printf("VDO peak %d dBm\n", peak);
+     if (!session) state.stop();
+ 
+     return "";
+diff --git a/src/modules/rf/rf_send.cpp b/src/modules/rf/rf_send.cpp
+index dbde17f..41890ed 100644
+--- a/src/modules/rf/rf_send.cpp
++++ b/src/modules/rf/rf_send.cpp
+@@ -1,3 +1,4 @@
++#include "protocols/decoders/rf_decoder_hyundai_vdo_tpms.h"
+ #include "rf_send.h"
+ #include "core/led_control.h"
+ #include "core/type_convertion.h"
+@@ -396,6 +397,10 @@ bool txSubFile(RfCodes &selected_code, bool hideDefaultUI) {
+ }
+ 
+ void sendRfCommand(struct RfCodes rfcode, bool hideDefaultUI) {
++    if (rfcode.protocol == RF_HYUNDAI_VDO_TPMS || rfcode.preset == RF_HYUNDAI_VDO_RX_PRESET) {
++        if (!hideDefaultUI) displayError("TPMS VDO is receive only", true);
++        return;
++    }
+     if (!rfcode.decodedFile.isEmpty() && rfcode.protocol != "RAW") {
+         transmitDecoded(rfcode, hideDefaultUI);
+         return;
